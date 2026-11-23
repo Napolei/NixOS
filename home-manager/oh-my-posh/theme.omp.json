@@ -4,24 +4,34 @@
     {
       "alignment": "left",
       "segments": [
-	    {
-          "background": "#343B4A",
-          "foreground": "#E2E8F0",
-          "style": "powerline",
-          "template": "{{ if .WSL }}WSL at{{ end }} {{.Icon}} ",
-          "type": "os"
-        },
-		{
-          "background": "#252B45",
-          "foreground": "#80D8FF",
+        {
+          "background": "#3B4261",
+          "foreground": "#E0E7FF",
           "options": {
             "time_format": "15:04"
           },
           "style": "diamond",
           "template": " {{ .CurrentDate | date .Format }} ",
-          "trailing_diamond": "\ue0b0",
+          "trailing_diamond": "",
           "type": "time"
         },
+        {
+		  "background": "#7048A8",
+          "foreground": "#FFFFFF",
+          "style": "diamond",
+          "template": " {{ .HostName }} ",
+          "trailing_diamond": "",
+          "type": "text"
+        },
+        {
+          "background": "#A47BD9",
+          "foreground": "#1E1033",
+          "style": "diamond",
+          "template": " {{ .UserName }} ",
+          "trailing_diamond": "",
+          "type": "text"
+        },
+
         {
           "type": "python",
           "style": "powerline",
