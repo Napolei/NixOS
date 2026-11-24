@@ -13,6 +13,7 @@
     ./languages
     ./network
     ./search
+    ./security
     ./system
     ./terminal
     ./text

@@ -57,15 +57,16 @@ If `hms` ends with "systemd is degraded", a user service failed. Show it with `s
 | `user.username`, `user.homeDirectory` | Your account; also the name after `#` in the switch command |
 | `stateVersion` | Home Manager version of the first activation, don't change it later |
 | `prompt.engine` | Program that draws the bash prompt: `oh-my-posh` (default) or `powerline` |
-| `prompt.ohMyPosh.theme` | oh-my-posh theme of all terminals except the JetBrains ones, by file name: a file in `oh-my-posh/` (default `theme.omp.json`, the two-line prompt with user, path, git, Python, Node.js, run time) or a theme that comes with oh-my-posh, e.g. `agnoster` ([previews](https://ohmyposh.dev/docs/themes)). JSON files in `oh-my-posh/` can use the `theme.nix` colours as `p:<name>` (`text`, `dark`, `user`, `path`, `accent`, `dimmed`, `warning`, `error`); a `palette` in the file wins. [How to write a theme](https://ohmyposh.dev/docs/configuration/general) |
+| `prompt.ohMyPosh.theme` | oh-my-posh theme of all terminals except the JetBrains ones, by file name: a file in `oh-my-posh/` (default `theme.omp.json`: time, host and user, the Python version and environment, path and Node.js, in groups separated by a notch) or a theme that comes with oh-my-posh, e.g. `agnoster` ([previews](https://ohmyposh.dev/docs/themes)). JSON files in `oh-my-posh/` can use the `theme.nix` colours as `p:<name>` (`text`, `dark`, `user`, `path`, `accent`, `secondary`, `dimmed`, `warning`, `error`); a `palette` in the file wins. [How to write a theme](https://ohmyposh.dev/docs/configuration/general) |
 | `prompt.ohMyPosh.jetbrainsTheme` | The same for the terminal of PyCharm and the other JetBrains IDEs. Default `theme-jetbrains.omp.json`: `theme.omp.json` with the right side at the end of the left one |
+| `prompt.ohMyPosh.liveClock`, `clockFormat` | Redraw the waiting prompt at each new minute, so its time stays current (default on). `clockFormat` (strftime, default `%H:%M`) must give the same text as the time segment of the theme. Turn it off if the prompt gets drawn in the wrong place |
 | `prompt.powerline.theme` | Powerline theme in all terminals except the JetBrains ones: `default` (git branch on the right side of the line) or `default_leftonly` (branch next to the path) |
 | `prompt.powerline.jetbrainsTheme` | The same for the terminal of PyCharm and the other JetBrains IDEs (`TERMINAL_EMULATOR=JetBrains-JediTerm`). Keep `default_leftonly`: that terminal can't draw the right side |
 | `theme` | The colour profile, imported from `theme.nix` (see [below](#theme-themenix)) |
 
 ## Theme (`theme.nix`)
 
-The colour profile of the terminal and its tools is in `theme.nix`, imported by `vars.nix` as `theme`. The base values at the top are referenced by the sections below them, e.g. `prompt.user = highlight;`. Change a base value to change it everywhere; replace a reference with a value to change only that one.
+The colour profile of the terminal and its tools is in `theme.nix`, imported by `vars.nix` as `theme`. The base values at the top are referenced by the sections below them, e.g. `prompt.pathLighten = raisedLighten;`. Change a base value to change it everywhere; replace a reference with a value to change only that one.
 
 | Setting | What it does |
 |---|---|
@@ -74,7 +75,7 @@ The colour profile of the terminal and its tools is in `theme.nix`, imported by 
 | `roles` | Which palette colour is the accent, the secondary colour, the surface (selection, borders) and dimmed text. `error` and `warning` here are only used by programs limited to the 16 terminal colours (nano) |
 | `highlight`, `raisedLighten` | Colour-blind friendly highlights in the prompt and terminal programs: `highlight` is a light role or palette colour (active tab, selection, ripgrep matches, with dark text), `raisedLighten` how many percent the background is lightened for status bars and the prompt's path. Neighbouring elements differ in lightness, not only in hue |
 | `font` | Terminal font |
-| `prompt` | Prompt colours (oh-my-posh and powerline): `user`, the background of the user name, and `pathLighten`, how much the background is lightened behind the path and the git branch. By default `highlight` and `raisedLighten` |
+| `prompt` | Prompt colours (oh-my-posh and powerline): `user`, the background of the user name, and `pathLighten`, how much the background is lightened behind the path and the git branch. By default `foreground` (the lightest colour) and `raisedLighten` |
 | `kitty.font`, `kitty.fontSize` | kitty font and size in points (WSLg doesn't scale for high-DPI screens) |
 
 The colour files of all programs are written by the functions in `theme-lib.nix`.

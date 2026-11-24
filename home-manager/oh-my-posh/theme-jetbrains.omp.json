@@ -5,8 +5,8 @@
       "alignment": "left",
       "segments": [
         {
-          "background": "#3B4261",
-          "foreground": "#E0E7FF",
+          "background": "p:path",
+          "foreground": "p:text",
           "options": {
             "time_format": "15:04"
           },
@@ -16,60 +16,59 @@
           "type": "time"
         },
         {
-		  "background": "#7048A8",
-          "foreground": "#FFFFFF",
+          "background": "p:accent",
+          "foreground": "p:dark",
           "style": "diamond",
           "template": " {{ .HostName }} ",
           "trailing_diamond": "",
           "type": "text"
         },
         {
-          "background": "#A47BD9",
-          "foreground": "#1E1033",
+          "background": "p:user",
+          "foreground": "p:dark",
           "style": "diamond",
           "template": " {{ .UserName }} ",
           "trailing_diamond": "",
           "type": "text"
         },
-
         {
           "type": "python",
           "style": "powerline",
-          "powerline_symbol": "\ue0b0",
-          "background": "#3B4261",
-          "foreground": "#E0E7FF",
+          "powerline_symbol": "",
+          "background": "p:path",
+          "foreground": "p:text",
           "template": " {{ if .Error }}{{ .Error }}{{ else }}{{ if .Venv }}v{{ .Full }}{{ end }}{{ end }} "
         },
-	    {
-		  "type": "python",
-		  "style": "powerline",
-		  "powerline_symbol": "\ue0b0",
-		  "background": "#7048A8",
-          "foreground": "#FFFFFF",
+        {
+          "type": "python",
+          "style": "diamond",
+          "trailing_diamond": "",
+          "background": "p:secondary",
+          "foreground": "p:dark",
           "template": " {{ if hasPrefix \"lu-etat-fi-\" .Venv }}{{ $parts := splitn \"-\" 2 (regexReplaceAll \"-py[0-9]+\\\\.[0-9]+$\" (trimPrefix \"lu-etat-fi-\" .Venv) \"\") }}{{ $parts._0 }}{{ else }}{{ .Venv }}{{ end }} "
         },
         {
           "type": "python",
           "style": "diamond",
-          "background": "#A47BD9",
-          "foreground": "#1E1033",
-          "trailing_diamond": "\ue0b0",
+          "trailing_diamond": "",
+          "background": "p:dimmed",
+          "foreground": "p:dark",
           "template": "{{ if hasPrefix \"lu-etat-fi-\" .Venv }}{{ $parts := splitn \"-\" 2 (regexReplaceAll \"-py[0-9]+\\\\.[0-9]+$\" (trimPrefix \"lu-etat-fi-\" .Venv) \"\") }}{{ if $parts._1 }} {{ $parts._1 }} {{ end }}{{ end }}"
         },
         {
-          "background": "#176B68",
-          "foreground": "#E6FFFA",
-          "powerline_symbol": "\ue0b0",
+          "background": "p:accent",
+          "foreground": "p:dark",
+          "powerline_symbol": "",
           "style": "powerline",
           "template": " {{ .AbsolutePWD }} ",
           "type": "path"
         },
         {
-          "background": "#8A5A24",
-          "foreground": "#FFF3D6",
-          "powerline_symbol": "\ue0b0",
+          "background": "p:path",
+          "foreground": "p:text",
+          "powerline_symbol": "",
           "style": "powerline",
-          "template": " \ue718 {{ if .PackageManagerIcon }}{{ .PackageManagerIcon }} {{ end }}{{ .Full }} ",
+          "template": "  {{ if .PackageManagerIcon }}{{ .PackageManagerIcon }} {{ end }}{{ .Full }} ",
           "type": "node"
         }
       ],

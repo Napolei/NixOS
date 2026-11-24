@@ -73,8 +73,9 @@ rec {
   # Neighbouring segments differ in lightness, not only in hue (see highlight
   # and raisedLighten above)
   prompt = {
-    # Background of the user name, with the terminal background as text
-    user = highlight;
+    # Background of the user name, with the terminal background as text: the
+    # foreground, the lightest colour, so the name stands out
+    user = "foreground";
     # Background of the path and the git branch: the terminal background
     # lightened by this many percent, with the foreground as text
     pathLighten = raisedLighten;

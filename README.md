@@ -110,6 +110,7 @@ After that, rebuild with `nrs` in `/etc/nixos`.
 │   ├── languages/                # Node.js with npm, Python with Poetry, pipx and uv
 │   ├── network/                  # HTTP clients, downloads, DNS, ping, cloud storage
 │   ├── search/                   # fd, fselect, fzf, ripgrep
+│   ├── security/                 # sops, age, ssh-to-age (secrets)
 │   ├── system/                   # Monitors, disk usage, system information, WSL utilities
 │   ├── terminal/                 # kitty, tmux, prompt, shell helpers
 │   └── text/                     # bat, choose, jq / yq
@@ -172,6 +173,7 @@ Every program has its own module in `applications/<group>/<program>/default.nix`
 | `languages` | Node.js, Python (see below) |
 | `network` | curl, curlie, dnsutils (dig, nslookup), gping, httpie, rclone, wget |
 | `search` | fd, fselect, fzf, ripgrep (`rg`) |
+| `security` | sops with age and ssh-to-age, for encrypted secrets files |
 | `system` | btop, duf, dust, glances, htop, iotop, procs, system-tools (file, tree, lsof, lspci, lsusb) |
 | `terminal` | kitty, mcfly, oh-my-posh (prompt), pay-respects (`fuck`), powerline, tealdeer (`tldr`), tmux |
 | `text` | bat, choose, jq / yq |

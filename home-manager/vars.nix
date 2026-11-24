@@ -35,7 +35,10 @@
     # (theme.omp.json is the default prompt), or a theme that comes with
     # oh-my-posh, e.g. "agnoster" (previews: https://ohmyposh.dev/docs/themes).
     # JSON files in oh-my-posh/ can use the colours of theme.nix as
-    # "p:<name>": text, dark, user, path, accent, dimmed, warning, error.
+    # "p:<name>": text, dark, user, path, accent, secondary, dimmed, warning,
+    # error. theme.omp.json uses only these roles: path (the raised
+    # background) with text, the other roles with dark text, neighbours
+    # alternating in lightness (see prompt in theme.nix).
     # How to write a theme: https://ohmyposh.dev/docs/configuration/general
     ohMyPosh = {
       # All terminals except the JetBrains ones
@@ -45,6 +48,12 @@
       # theme.omp.json with the right side at the end of the left one, in case
       # that terminal draws the right side wrong.
       jetbrainsTheme = "theme-jetbrains.omp.json";
+      # Redraw the waiting prompt at each new minute, so the time in it stays
+      # current (applications/terminal/oh-my-posh.nix). clockFormat must give
+      # the same text as the theme's time segment (strftime; "15:04" there is
+      # "%H:%M"). Off if the prompt gets drawn in the wrong place.
+      liveClock = true;
+      clockFormat = "%H:%M";
     };
 
     # powerline shell themes:

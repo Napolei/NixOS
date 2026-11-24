@@ -37,6 +37,7 @@
       languages = import ./languages;
       network = import ./network;
       search = import ./search;
+      security = import ./security;
       system = import ./system;
       terminal = import ./terminal;
       text = import ./text;
@@ -56,6 +57,7 @@
       powerline = import ./terminal/powerline;
       pycharm = import ./editors/pycharm;
       python = import ./languages/python;
+      sops = import ./security/sops;
       wget = import ./network/wget;
       wsl-open = import ./system/wsl-open;
     };

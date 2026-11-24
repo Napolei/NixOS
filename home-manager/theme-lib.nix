@@ -451,6 +451,7 @@ rec {
       user = c.${theme.roles.${user} or user};
       path = c.lighten "background" (prompt.pathLighten or 25);
       accent = role c "accent";
+      secondary = role c "secondary";
       dimmed = role c "dimmed";
       inherit warning error;
     };
