@@ -171,7 +171,7 @@ Every program has its own module in `applications/<group>/<program>/default.nix`
 | `editors` | micro, nano, neovim (`nvim`), PyCharm |
 | `files` | archives (zip, unzip, 7z), broot, eza, lsd, nnn, superfile (`spf`), yazi, zoxide (`z`, `zi`) |
 | `languages` | Node.js, Python (see below) |
-| `network` | curl, curlie, dnsutils (dig, nslookup), gping, httpie, rclone, wget |
+| `network` | curl, curlie, dnsutils (dig, nslookup), gping, httpie, net-tools (ifconfig, netstat, route, arp), rclone, wget |
 | `search` | fd, fselect, fzf, ripgrep (`rg`) |
 | `security` | sops with age and ssh-to-age, for encrypted secrets files |
 | `system` | btop, duf, dust, glances, htop, iotop, procs, system-tools (file, tree, lsof, lspci, lsusb) |

@@ -9,6 +9,7 @@
     ./dnsutils
     ./gping
     ./httpie
+    ./net-tools
     ./openssl
     ./rclone
     ./wget
