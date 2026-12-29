@@ -3,22 +3,23 @@
 #
 # Obtains a Vault-signed SSH certificate and installs it locally.
 #
+# Supports Windows SSH keys mounted through WSL (/mnt/c).
+# Prompts interactively for the SSH private key passphrase when required.
+#
 # Usage:
-#   ./vault-sign.sh
-#   ./vault-sign.sh --user someoneelse --role otherrole
-#   ./vault-sign.sh --key ~/.ssh/id_ed25519
-#   ./vault-sign.sh --force-login
+#   vault-sign
+#   vault-sign --user someoneelse --role otherrole
+#   vault-sign --key /mnt/c/Users/xxx/.ssh/id_ed25519
+#   vault-sign --force-login
 #
 # Environment variables:
-#   VAULT_ADDR          Vault server address
-#   VAULT_NAMESPACE     Vault namespace
-#   VAULT_SSH_MOUNT     SSH secrets engine mount
-#   VAULT_SSH_ROLE      SSH signing role
-#   VAULT_SSH_USER      SSH certificate principal
-#   VAULT_AUTH_PATH     Vault OIDC auth mount
-#   VAULT_SSH_KEY       SSH private key path
-#
-# CLI arguments override environment variables.
+#   VAULT_ADDR
+#   VAULT_NAMESPACE
+#   VAULT_SSH_MOUNT
+#   VAULT_SSH_ROLE
+#   VAULT_SSH_USER
+#   VAULT_AUTH_PATH
+#   VAULT_SSH_KEY
 #
 
 set -Eeuo pipefail
@@ -34,7 +35,6 @@ AUTH_PATH="${VAULT_AUTH_PATH:-tam}"
 KEY_PATH="${VAULT_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
 
 FORCE_LOGIN=false
-VERBOSE=false
 
 # --- Runtime variables ------------------------------------------------------
 
@@ -50,10 +50,6 @@ log_info() {
 
 log_success() {
     printf '\033[0;32m[ OK ]\033[0m %s\n' "$*"
-}
-
-log_warn() {
-    printf '\033[0;33m[WARN]\033[0m %s\n' "$*" >&2
 }
 
 log_error() {
@@ -79,7 +75,7 @@ trap cleanup EXIT
 
 on_error() {
     local exit_code=$?
-    log_error "Script failed at line ${BASH_LINENO[0]:-unknown} (exit code: ${exit_code})"
+    log_error "Unexpected failure at line ${BASH_LINENO[0]:-unknown} (exit code: ${exit_code})"
     exit "$exit_code"
 }
 
@@ -98,9 +94,8 @@ Options:
   --role ROLE          SSH signing role
   --user USER          SSH certificate principal
   --auth-path PATH     Vault OIDC auth mount
-  --key PATH           SSH private key path
+  --key PATH           SSH private or public key path
   --force-login        Force OIDC login
-  --verbose            Enable verbose output
   -h, --help           Display this help
 
 Environment variables:
@@ -161,10 +156,6 @@ while [[ $# -gt 0 ]]; do
             FORCE_LOGIN=true
             shift
             ;;
-        --verbose)
-            VERBOSE=true
-            shift
-            ;;
         -h|--help)
             usage
             exit 0
@@ -175,9 +166,14 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# --- Configuration normalization -------------------------------------------
+# --- Normalize key paths ----------------------------------------------------
 
 KEY_PATH="${KEY_PATH/#\~/$HOME}"
+
+# Accept either the private key or its .pub file.
+if [[ "$KEY_PATH" == *.pub ]]; then
+    KEY_PATH="${KEY_PATH%.pub}"
+fi
 
 PUB_PATH="${KEY_PATH}.pub"
 CERT_PATH="${KEY_PATH}-cert.pub"
@@ -196,27 +192,49 @@ check_dependencies() {
 }
 
 validate_configuration() {
-    [[ -n "$VAULT_ADDR" ]] || die "VAULT_ADDR cannot be empty."
-    [[ -n "$NAMESPACE" ]] || die "Namespace cannot be empty."
-    [[ -n "$MOUNT" ]] || die "SSH mount cannot be empty."
-    [[ -n "$ROLE" ]] || die "SSH role cannot be empty."
-    [[ -n "$USER" ]] || die "SSH principal cannot be empty."
-    [[ -n "$AUTH_PATH" ]] || die "OIDC auth path cannot be empty."
+    [[ -n "$VAULT_ADDR" ]] ||
+        die "VAULT_ADDR cannot be empty."
 
-    [[ -f "$PUB_PATH" ]] ||
-        die "Public key not found: $PUB_PATH. Generate one with ssh-keygen."
+    [[ -n "$NAMESPACE" ]] ||
+        die "Namespace cannot be empty."
+
+    [[ -n "$MOUNT" ]] ||
+        die "SSH mount cannot be empty."
+
+    [[ -n "$ROLE" ]] ||
+        die "SSH role cannot be empty."
+
+    [[ -n "$USER" ]] ||
+        die "SSH principal cannot be empty."
+
+    [[ -n "$AUTH_PATH" ]] ||
+        die "OIDC auth path cannot be empty."
 
     [[ -f "$KEY_PATH" ]] ||
         die "Private key not found: $KEY_PATH"
 
-    [[ -r "$PUB_PATH" ]] ||
-        die "Public key is not readable: $PUB_PATH"
+    [[ -f "$PUB_PATH" ]] ||
+        die "Public key not found: $PUB_PATH"
 
     [[ -r "$KEY_PATH" ]] ||
         die "Private key is not readable: $KEY_PATH"
 
-    ssh-keygen -y -f "$KEY_PATH" >/dev/null 2>&1 ||
+    [[ -r "$PUB_PATH" ]] ||
+        die "Public key is not readable: $PUB_PATH"
+
+    # IMPORTANT:
+    # Do not redirect stderr here.
+    # ssh-keygen needs access to the terminal to request
+    # the private key passphrase interactively.
+
+    log_info "Checking SSH private key..."
+    log_info "Enter your SSH key passphrase if requested."
+
+    if ! ssh-keygen -y -f "$KEY_PATH" >/dev/null; then
         die "Cannot read or unlock private key: $KEY_PATH"
+    fi
+
+    log_success "SSH private key successfully unlocked."
 }
 
 check_dependencies
@@ -229,15 +247,18 @@ log_info "SSH role      : $ROLE"
 log_info "Principal     : $USER"
 log_info "SSH key       : $KEY_PATH"
 
-# --- 1. Ensure a usable Vault token -----------------------------------------
+# --- 1. Vault authentication ------------------------------------------------
 
 authenticate_vault() {
     unset VAULT_NAMESPACE
 
     if [[ "$FORCE_LOGIN" == false ]] &&
         vault token lookup >/dev/null 2>&1; then
+
         log_info "Using existing Vault token"
+
     else
+
         log_info "Starting Vault OIDC authentication..."
 
         vault login -method=oidc "-path=${AUTH_PATH}" ||
@@ -282,7 +303,7 @@ TMP_CERT="$(mktemp "${CERT_PATH}.XXXXXX")" ||
 
 chmod 600 "$TMP_CERT"
 
-# Write UTF-8 without BOM, with exactly one LF at the end.
+# Write UTF-8 without BOM and with LF line endings.
 printf '%s\n' "$SIGNED_KEY" > "$TMP_CERT"
 
 # --- 4. Validate certificate ------------------------------------------------
@@ -295,19 +316,36 @@ if ! CERT_INFO="$(ssh-keygen -L -f "$TMP_CERT" 2>&1)"; then
     die "Vault returned an invalid SSH certificate: $CERT_INFO"
 fi
 
-# Verify certificate type.
-if ! grep -Eq '^[[:space:]]*Type: user certificate$' <<< "$CERT_INFO"; then
+# Check certificate type.
+if ! grep -Eq '^[[:space:]]*Type: .* user certificate$' <<< "$CERT_INFO"; then
     die "Certificate is not a user certificate."
 fi
 
-# Verify expected principal.
-if ! grep -Fxq "        ${USER}" <<< "$CERT_INFO"; then
+# Check expected principal.
+if ! awk -v user="$USER" '
+    /^Principals:$/ {
+        in_principals = 1
+        next
+    }
+
+    /^[^[:space:]]/ {
+        in_principals = 0
+    }
+
+    in_principals && $0 == "        " user {
+        found = 1
+    }
+
+    END {
+        exit !found
+    }
+' <<< "$CERT_INFO"; then
     die "Certificate does not contain expected principal: $USER"
 fi
 
-# Verify that the certificate belongs to the requested public key.
+# Check that the certificate belongs to the requested public key.
 EXPECTED_FP="$(ssh-keygen -lf "$PUB_PATH" | awk '{print $2}')"
-CERT_FP="$(ssh-keygen -Lf "$TMP_CERT" | awk '/^Public key: / {print $3}')"
+CERT_FP="$(awk '/^Public key: / {print $3}' <<< "$CERT_INFO")"
 
 if [[ -z "$EXPECTED_FP" || -z "$CERT_FP" || "$EXPECTED_FP" != "$CERT_FP" ]]; then
     die "Certificate public key does not match the requested SSH key."
