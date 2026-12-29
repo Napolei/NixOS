@@ -390,7 +390,7 @@ EXPECTED_FP="$(
 )"
 
 CERT_FP="$(
-    ssh-keygen -Lf "$TMP_CERT" -E sha256 |
+    ssh-keygen -Lf "$TMP_CERT" |
     awk '/^[[:space:]]*Public key:/ {
         print $NF
     }'
