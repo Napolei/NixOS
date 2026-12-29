@@ -382,11 +382,27 @@ else
     log_info "Principal validation skipped"
 fi
 
-# Check certificate public-key fingerprint.
-EXPECTED_FP="$(ssh-keygen -lf "$PUB_PATH" | awk '{print $2}')"
-CERT_FP="$(awk '/^Public key: / {print $3}' <<< "$CERT_INFO")"
+# Verify certificate public key matches requested SSH key.
 
-if [[ -z "$EXPECTED_FP" || -z "$CERT_FP" || "$EXPECTED_FP" != "$CERT_FP" ]]; then
+EXPECTED_FP="$(
+    ssh-keygen -lf "$PUB_PATH" -E sha256 |
+    awk '{print $2}'
+)"
+
+CERT_FP="$(
+    ssh-keygen -Lf "$TMP_CERT" -E sha256 |
+    awk '/^[[:space:]]*Public key:/ {
+        print $NF
+    }'
+)"
+
+if [[ -z "$EXPECTED_FP" || -z "$CERT_FP" ]]; then
+    die "Could not extract SSH public-key fingerprints."
+fi
+
+if [[ "$EXPECTED_FP" != "$CERT_FP" ]]; then
+    log_error "Expected fingerprint: $EXPECTED_FP"
+    log_error "Certificate fingerprint: $CERT_FP"
     die "Certificate public key does not match the requested SSH key."
 fi
 
