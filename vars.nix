@@ -67,6 +67,15 @@ rec {
     npmGlobalPath = "$HOME/.npm-global";
   };
 
+  # libpostal with its address data (about 2 GB) and a C compiler, for the
+  # Python package postal (applications/languages/libpostal). Off for every
+  # user who isn't set to true here.
+  libpostal = {
+    users = {
+      max = true;
+    };
+  };
+
   # ----------------------------------------------------------------------------
   # Package Versions & Version Pinning
   # ----------------------------------------------------------------------------
@@ -112,5 +121,14 @@ rec {
     # nodejs_<version>, the latest release of it. Release schedule (even
     # versions become LTS): https://nodejs.org/en/about/previous-releases
     nodejs = "24";
+
+    # libpostal (applications/languages/libpostal), from its GitHub tags:
+    # https://github.com/openvenues/libpostal/tags
+    # After changing the version, set the hash to "" and copy the correct one
+    # from the build error.
+    libpostal = {
+      version = "1.1.4";
+      hash = "sha256-L7t/z5mBrV7RxRrkYDRyKhjQRS1p5EOE01f2eEOUxfI=";
+    };
   };
 }

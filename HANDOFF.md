@@ -78,6 +78,37 @@ How each program gets the colours:
 | PyCharm terminal (WSL shell): cursor stuck on the right behind the git branch, every key started a new line | Powerline draws the bash prompt's right side (branch) with cursor save / restore (`ESC[s`, `ESC[u`), which JediTerm ignores | `home-manager/applications/terminal/powerline.nix`: the JetBrains terminal (`TERMINAL_EMULATOR=JetBrains-JediTerm`) gets `prompt.powerline.jetbrainsTheme` from `home-manager/vars.nix`, default `default_leftonly` (branch on the left, no cursor jumps); all other terminals get `prompt.powerline.theme`. oh-my-posh pads its right side with spaces instead, on its own line above the input; `prompt.ohMyPosh.jetbrainsTheme` (`theme-jetbrains.omp.json`) still has it on the left there, untested whether that terminal needs it |
 | `home-manager/flake.lock` appeared in the git index (empty, intent-to-add) | Test builds of the HM flake inside the repository without `--no-write-lock-file` | `git rm --cached home-manager/flake.lock` and delete it; test builds now use `--no-write-lock-file` |
 
+## Python libraries for parsing addresses
+
+Looked up in December 2026: Python libraries that split free-text addresses, mostly European ones from different countries, into their parts, without software installed system-wide.
+
+**Try `libpypostal` first.** It is the same parser as libpostal, and with it the `libpostal.users` option in `vars.nix` can stay off. Only `postal` was run here (pip, uv and Poetry on Python 3.13, with the option on); the rest comes from the libraries' PyPI pages and documentation, and their accuracy wasn't compared.
+
+| Library | Needs | Assessment |
+|---|---|---|
+| [`libpypostal`](https://pypi.org/project/libpypostal/) 0.0.7 | Wheels for Python 3.10 to 3.14 (Linux, macOS) with libpostal in them; its data (about 2 GB), downloaded once into any folder | First choice. Young project, pin the version |
+| [`deepparse`](https://pypi.org/project/deepparse/) 1.0.2 | PyTorch, transformers, a downloaded model | The alternative that isn't libpostal. Trained on 20 countries, evaluated on 41 more, can be retrained on own addresses |
+| [`postalkit`](https://pypi.org/project/postalkit/) 1.0.7 | Downloads its data on first use | libpostal through its raw C functions, results have to be freed by hand. Also for Windows, according to its page |
+| [`postal`](https://pypi.org/project/postal/) 1.1.11 | libpostal and a C compiler on the system | The official bindings; works with the `libpostal.users` option |
+
+Not suitable: `pylibpostal` (wheels only for Python 3.8 and 3.9), `pypostal-multiarch` (needs libpostal installed), `pyap` (US, Canadian and British addresses), `usaddress` (US), `google-i18n-address` (checks addresses that are already split).
+
+`libpypostal`, from its documentation:
+
+```python
+from libpypostal import data_utils, parser
+
+data_dir = "/home/max/.local/share/libpostal"
+data_utils.download_libpostal_data(data_dir)  # once, also sets LIBPOSTAL_DATA_DIR
+# data_utils.set_data_dir_env_var(data_dir)   # later runs
+
+parser.parse_address("Bahnhofstrasse 1, 8001 Zürich, Schweiz")
+```
+
+- libpostal returns the parts in lower case; keep the original text if the spelling matters.
+- No parser checks that an address exists. That takes a geocoder such as Nominatim or Photon; both can be self-hosted, hosted ones receive the addresses.
+- Before choosing, compare the libraries on 50 to 100 real addresses per country, including flat and floor numbers, `12a` / `10 bis` and missing commas.
+
 ## Open items
 
 - In the palette, `color7` (role `dimmed`) equals the foreground, so dimmed text isn't dimmed. A darker `color7` in `theme.nix` would fix it.

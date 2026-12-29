@@ -4,6 +4,7 @@
 
 {
   imports = [
+    ./libpostal
     ./nodejs
     ./python
   ];
