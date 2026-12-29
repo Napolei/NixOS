@@ -3,14 +3,12 @@
 #
 # Obtains a Vault-signed SSH certificate and installs it locally.
 #
-# Supports Windows SSH keys mounted through WSL (/mnt/c).
-# Prompts interactively for the SSH private key passphrase when required.
-#
 # Usage:
 #   vault-sign
 #   vault-sign --user someoneelse --role otherrole
 #   vault-sign --key /mnt/c/Users/xxx/.ssh/id_ed25519
 #   vault-sign --force-login
+#   vault-sign --validate-principal
 #
 # Environment variables:
 #   VAULT_ADDR
@@ -20,6 +18,7 @@
 #   VAULT_SSH_USER
 #   VAULT_AUTH_PATH
 #   VAULT_SSH_KEY
+#   VAULT_CACERT
 #
 
 set -Eeuo pipefail
@@ -33,8 +32,10 @@ ROLE="${VAULT_SSH_ROLE:-gcru}"
 USER="${VAULT_SSH_USER:-gcru}"
 AUTH_PATH="${VAULT_AUTH_PATH:-tam}"
 KEY_PATH="${VAULT_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
+VAULT_CACERT="${VAULT_CACERT:-${HOME}/.config/vault/vault-ca.pem}"
 
 FORCE_LOGIN=false
+VALIDATE_PRINCIPAL=false
 
 # --- Runtime variables ------------------------------------------------------
 
@@ -50,6 +51,10 @@ log_info() {
 
 log_success() {
     printf '\033[0;32m[ OK ]\033[0m %s\n' "$*"
+}
+
+log_warn() {
+    printf '\033[0;33m[WARN]\033[0m %s\n' "$*" >&2
 }
 
 log_error() {
@@ -88,15 +93,17 @@ usage() {
 Usage: $0 [OPTIONS]
 
 Options:
-  --vault-addr URL     Vault server address
-  --namespace NS       Vault namespace
-  --mount MOUNT        SSH secrets engine mount
-  --role ROLE          SSH signing role
-  --user USER          SSH certificate principal
-  --auth-path PATH     Vault OIDC auth mount
-  --key PATH           SSH private or public key path
-  --force-login        Force OIDC login
-  -h, --help           Display this help
+  --vault-addr URL       Vault server address
+  --namespace NS         Vault namespace
+  --mount MOUNT          SSH secrets engine mount
+  --role ROLE            SSH signing role
+  --user USER            SSH certificate principal
+  --auth-path PATH       Vault OIDC auth mount
+  --key PATH             SSH private or public key path
+  --ca-cert PATH         Vault CA certificate path
+  --force-login          Force OIDC login
+  --validate-principal   Require expected principal in certificate
+  -h, --help             Display this help
 
 Environment variables:
   VAULT_ADDR
@@ -106,6 +113,7 @@ Environment variables:
   VAULT_SSH_USER
   VAULT_AUTH_PATH
   VAULT_SSH_KEY
+  VAULT_CACERT
 EOF
 }
 
@@ -152,8 +160,17 @@ while [[ $# -gt 0 ]]; do
             KEY_PATH="$2"
             shift 2
             ;;
+        --ca-cert)
+            require_value "$@"
+            VAULT_CACERT="$2"
+            shift 2
+            ;;
         --force-login)
             FORCE_LOGIN=true
+            shift
+            ;;
+        --validate-principal)
+            VALIDATE_PRINCIPAL=true
             shift
             ;;
         -h|--help)
@@ -166,11 +183,12 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# --- Normalize key paths ----------------------------------------------------
+# --- Normalize paths --------------------------------------------------------
 
 KEY_PATH="${KEY_PATH/#\~/$HOME}"
+VAULT_CACERT="${VAULT_CACERT/#\~/$HOME}"
 
-# Accept either the private key or its .pub file.
+# Accept private key or .pub path.
 if [[ "$KEY_PATH" == *.pub ]]; then
     KEY_PATH="${KEY_PATH%.pub}"
 fi
@@ -185,7 +203,7 @@ export VAULT_ADDR
 check_dependencies() {
     local cmd
 
-    for cmd in vault ssh-keygen mktemp; do
+    for cmd in vault ssh-keygen mktemp grep awk sed; do
         command -v "$cmd" >/dev/null 2>&1 ||
             die "Required command not found: $cmd"
     done
@@ -222,14 +240,20 @@ validate_configuration() {
     [[ -r "$PUB_PATH" ]] ||
         die "Public key is not readable: $PUB_PATH"
 
-    # IMPORTANT:
-    # Do not redirect stderr here.
-    # ssh-keygen needs access to the terminal to request
-    # the private key passphrase interactively.
+    if [[ -f "$VAULT_CACERT" ]]; then
+        export VAULT_CACERT
+        log_info "Using Vault CA certificate: $VAULT_CACERT"
+    else
+        log_warn "Vault CA certificate not found: $VAULT_CACERT"
+        log_info "Using system CA certificates."
+        unset VAULT_CACERT
+    fi
 
     log_info "Checking SSH private key..."
     log_info "Enter your SSH key passphrase if requested."
 
+    # Keep stderr attached to the terminal so OpenSSH can
+    # display its passphrase prompt and permission errors.
     if ! ssh-keygen -y -f "$KEY_PATH" >/dev/null; then
         die "Cannot read or unlock private key: $KEY_PATH"
     fi
@@ -270,7 +294,7 @@ authenticate_vault() {
 
 authenticate_vault
 
-# --- 2. Sign the public key -------------------------------------------------
+# --- 2. Sign public key ------------------------------------------------------
 
 log_info "Requesting SSH certificate from Vault..."
 
@@ -321,29 +345,44 @@ if ! grep -Eq '^[[:space:]]*Type: .* user certificate$' <<< "$CERT_INFO"; then
     die "Certificate is not a user certificate."
 fi
 
-# Check expected principal.
-if ! awk -v user="$USER" '
-    /^Principals:$/ {
-        in_principals = 1
-        next
-    }
+log_success "Certificate type validated"
 
-    /^[^[:space:]]/ {
-        in_principals = 0
-    }
+# Check expected principal (optional).
+if [[ "$VALIDATE_PRINCIPAL" == true ]]; then
 
-    in_principals && $0 == "        " user {
-        found = 1
-    }
+    log_info "Validating certificate principal..."
 
-    END {
-        exit !found
-    }
-' <<< "$CERT_INFO"; then
-    die "Certificate does not contain expected principal: $USER"
+    if ! awk -v user="$USER" '
+        /^Principals:$/ {
+            in_principals = 1
+            next
+        }
+
+        in_principals && /^[^[:space:]]/ {
+            in_principals = 0
+        }
+
+        in_principals {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+            if ($0 == user) {
+                found = 1
+            }
+        }
+
+        END {
+            exit !found
+        }
+    ' <<< "$CERT_INFO"; then
+        die "Certificate does not contain expected principal: $USER"
+    fi
+
+    log_success "Certificate principal validated"
+
+else
+    log_info "Principal validation skipped"
 fi
 
-# Check that the certificate belongs to the requested public key.
+# Check certificate public-key fingerprint.
 EXPECTED_FP="$(ssh-keygen -lf "$PUB_PATH" | awk '{print $2}')"
 CERT_FP="$(awk '/^Public key: / {print $3}' <<< "$CERT_INFO")"
 
@@ -351,9 +390,9 @@ if [[ -z "$EXPECTED_FP" || -z "$CERT_FP" || "$EXPECTED_FP" != "$CERT_FP" ]]; the
     die "Certificate public key does not match the requested SSH key."
 fi
 
-log_success "SSH certificate validation passed"
+log_success "Certificate public-key fingerprint validated"
 
-# --- 5. Install certificate atomically --------------------------------------
+# --- 5. Install certificate atomically -------------------------------------
 
 log_info "Installing SSH certificate..."
 
